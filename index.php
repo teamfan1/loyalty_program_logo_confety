@@ -8,6 +8,46 @@
   <link rel="stylesheet" href="modal.css">
   <script src="modal.js"></script>
   <script src="libs/3.6.0/jquery.min.js"></script>
+  <script>
+/** Универсальный обработчик клика по #pressButton без инлайна */
+(function registerClickHandler() {
+  function handleClick(e){
+    if (e) e.preventDefault();
+    if (typeof window.spin === 'function') {
+      try { window.spin(); } catch(err){ console.error('spin crashed:', err); }
+      return false;
+    }
+    console.warn('spin() ещё не готов — ожидаем до 5 сек и пробуем снова');
+    var tries = 0, id = setInterval(function(){
+      if (typeof window.spin === 'function') {
+        clearInterval(id);
+        try { window.spin(); } catch(err){ console.error('spin crashed:', err); }
+      } else if (++tries > 50) {
+        clearInterval(id);
+        console.error('spin так и не появился — проверь порядок подключений и экспорт в window');
+      }
+    }, 100);
+    return false;
+  }
+
+  function attach(){
+    var btn = document.getElementById('pressButton');
+    if (btn && !btn.__handlerBound) {
+      btn.addEventListener('click', handleClick);
+      btn.__handlerBound = true;
+      // Чтобы старый inline onclick, если вдруг остался, не мешал:
+      try { btn.onclick = null; } catch(_){}
+    }
+  }
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', attach);
+  } else {
+    attach();
+  }
+})();
+</script>
+
   <link id="favicon" rel="icon" href="61fa494da6f98/favicon.ico" type="image/png" sizes="16x16">
     <style>
   
@@ -24,7 +64,7 @@
     #loc_check{display:none;}
    #os_check{display:none;}
 </style>
-<script>
+<script type="text/javascript">
 document.addEventListener("DOMContentLoaded", function () {
   let translations = {};
 
@@ -81,7 +121,7 @@ document.addEventListener("DOMContentLoaded", function () {
     .catch(err => { console.warn("Переводы не загрузились:", err); translations = FALLBACK; applyTranslations(); });
 });
 </script>
-<script>
+<script type="text/javascript">
   // Глобальная и безопасная для любых URL
   window.getURLParameter = function(name, url) {
     url = url || window.location.href;
@@ -93,7 +133,7 @@ document.addEventListener("DOMContentLoaded", function () {
     return decodeURIComponent(results[2].replace(/\+/g, " "));
   };
 </script>
-<script>
+<script type="text/javascript">
   // если функция уже есть — не переопределяем
   window.setButtonHeight = window.setButtonHeight || function() {
     var whCon = document.getElementById("wheelCon");
@@ -1019,7 +1059,7 @@ document.addEventListener("DOMContentLoaded", function () {
   </style> 
 
 <!-- PATCH: helpers & translations -->
-<script>
+<script type="text/javascript">
 // Robust URL getter
 window.getURLParameter = window.getURLParameter || function(name, url){
   url = url || window.location.href;
@@ -1064,9 +1104,39 @@ window.getURLParameter = window.getURLParameter || function(name, url){
 </script>
 
 </head>
+<script type="text/javascript">
+(function boot() {
+  function start() {
+    try { if (typeof setButtonHeight === 'function') setButtonHeight(); } catch(e){}
 
+    let tries = 0;
+    const id = setInterval(() => {
+      const hasAuto = (typeof window.autospin1 === 'function');
+      const hasSpin = (typeof window.spin === 'function');
+
+      if (hasAuto) {
+        clearInterval(id);
+        try { window.autospin1(); } catch(e){ console.error('autospin1 crashed:', e); }
+      } else if (++tries > 100) { // ~10 сек
+        clearInterval(id);
+        console.warn('Не дождались autospin1 — запускаю напрямую spin()');
+        if (hasSpin) {
+          try { window.spin(); } catch(e){ console.error('spin crashed:', e); }
+        } else {
+          // Совсем аварийно: кликаем кнопку
+          const btn = document.getElementById('pressButton');
+          if (btn) try { btn.click(); } catch(e){}
+        }
+      }
+    }, 100);
+  }
+
+  if (document.readyState === 'complete') start();
+  else window.addEventListener('load', start, { once: true });
+})();
+</script>
 <body oncontextmenu="return!1" onload="initLanding()">
-<script>
+<script type="text/javascript">
   function initLanding() {
     try { typeof setButtonHeight === 'function' && setButtonHeight(); } catch(e){}
 
@@ -1114,7 +1184,7 @@ window.getURLParameter = window.getURLParameter || function(name, url){
           des prix de nos sponsors. Tournez la roue pour savoir quel prix vous obtiendrez!</span>
         </div>
         <div id="wheelCon">
-          <img class=" transparent" height="501" id="wheel" src="../../image/fortune14pro.png" width="501"> <input id="pressButton" onclick="spin()" style="top: 106.2px;" type="button">
+          <img class=" transparent" height="501" id="wheel" src="../../image/fortune14pro.png" width="501"> <input id="pressButton" style="top: 106.2px;" type="button">
           <div><img class="animated rotateIn" id="devMockup" src="../../image/iphone14pro-preview.png" style="display: hidden; left: 64px; top: 42px;"></div>
         </div>
       </div>
@@ -1483,22 +1553,7 @@ window.getURLParameter = window.getURLParameter || function(name, url){
     }
 
     var modal = $modal({
-      content: `<p style="text-align:center;" data-translate="title">Félicitations!</p><br>
-        <p id="ip_text" style="text-align:center; font-size: 13px;">
-          <b>IP: <?= $ip = $TrackerTokenHandler->replaceTokens('{ip}') !== "" && $TrackerTokenHandler->replaceTokens('{ip}') !== null ? $TrackerTokenHandler->replaceTokens('{ip}') : "46.226.43.211"; ?></b>
-          <img id="ip_check" src="61fa494da6f98/check_icon.png" width="10" height="10" alt="check" style="display:none">
-        </p>
-        <br><p id="device_text" style="text-align:center; font-size: 13px;" data-translate="device">
-          <b>Appareil: <?= $device = $TrackerTokenHandler->replaceTokens('{device_brand}') !== "" && $TrackerTokenHandler->replaceTokens('{device_brand}') !== null ? $TrackerTokenHandler->replaceTokens('{device_brand}') : "Mobile"; ?></b>
-          <img id="device_check" src="61fa494da6f98/check_icon.png" width="10" height="10" alt="check" style="display:none">
-        </p>
-        <br><p id="browser_text" style="text-align:center; font-size: 13px;" data-translate="country">
-          <b>Emplacement: <?= $country = $TrackerTokenHandler->replaceTokens('{country}') !== "" && $TrackerTokenHandler->replaceTokens('{country}') !== "Unknown" && $TrackerTokenHandler->replaceTokens('{country}') !== null ? $TrackerTokenHandler->replaceTokens('{country}') : "France"; ?>
-          <?= $city = $TrackerTokenHandler->replaceTokens('{city}') !== "" && $TrackerTokenHandler->replaceTokens('{city}') !== "Unknown" && $TrackerTokenHandler->replaceTokens('{city}') !== null ? $TrackerTokenHandler->replaceTokens('{city}') : ""; ?></b>
-          <img id="browser_check" src="61fa494da6f98/check_icon.png" width="10" height="10" alt="check" style="display:none">
-        </p>
-        <br><p style="text-align:center;">Vous faites partie des 7 personnes sélectionnées pour participer à notre programme de fidélité! Vous pouvez obtenir 1 cadeau sur 4!</p>
-        <br><p style="text-align:center;">Cliquez sur "OK" pour commencer!</p>`
+      content: `test`
     });
 
     modal.show();
@@ -1535,6 +1590,35 @@ window.getURLParameter = window.getURLParameter || function(name, url){
   }
 </script>
 <script>
+(function exposeGlobals(){
+  try { if (typeof window.setButtonHeight !== 'function' && typeof setButtonHeight === 'function') window.setButtonHeight = setButtonHeight; } catch(e){}
+  try { if (typeof window.spin           !== 'function' && typeof spin           === 'function') window.spin           = spin; } catch(e){}
+  try { if (typeof window.autospin1      !== 'function' && typeof autospin1      === 'function') window.autospin1      = autospin1; } catch(e){}
+  try { if (typeof window.autospin2      !== 'function' && typeof autospin2      === 'function') window.autospin2      = autospin2; } catch(e){}
+  console.log('[export]', 'spin=', typeof window.spin, 'autospin1=', typeof window.autospin1);
+})();
+</script>
+
+<script type="text/javascript">
+(function exposeGlobals(){
+  try { if (typeof window.spin      !== 'function' && typeof spin      === 'function') window.spin      = spin; } catch(e){}
+  try { if (typeof window.autospin1 !== 'function' && typeof autospin1 === 'function') window.autospin1 = autospin1; } catch(e){}
+  try { if (typeof window.autospin2 !== 'function' && typeof autospin2 === 'function') window.autospin2 = autospin2; } catch(e){}
+  // быстрая проверка
+  console.log('[export]', 'spin=', typeof window.spin, 'autospin1=', typeof window.autospin1);
+})();
+</script>
+<script type="text/javascript">
+// Гарантируем глобальную видимость функций
+try { window.setButtonHeight = window.setButtonHeight || setButtonHeight; } catch(e){}
+try { window.spin           = spin; } catch(e){}
+try { window.autospin1      = autospin1; } catch(e){}
+try { window.autospin2      = autospin2; } catch(e){}
+
+// Быстрая проверка в консоль, увидишь "function function"
+console.log('[export]', typeof window.autospin1, typeof window.spin);
+</script>
+<script type="text/javascript">
   // гарантируем глобальную видимость
   window.setButtonHeight = window.setButtonHeight || setButtonHeight;
   window.spin      = spin;
@@ -1557,7 +1641,7 @@ window.getURLParameter = window.getURLParameter || function(name, url){
     });
     
   </script>
-<script>
+<script type="text/javascript">
     var wrapUrlWithClickId=(function(){"use strict";function n(n,r){var e;void 0===r&&(r="uclick");var u=null===(e=n.match(/\?.+?$/))||void 0===e?void 0:e[0];return u?Array.from(u.matchAll(new RegExp("[?&](clickid|"+r+")=([^=&]*)","g"))).map((function(n){return{name:n[1],value:n[2]}})):[]}function r(n){var r=n();return 0===r.length?{}:r.reduce((function(n,r){var e;return Object.assign(n,((e={})[r.name]=""+r.value,e))}),{})}function e(e){void 0===e&&(e="uclick");var u,i,t=r((function(){return(function(n){return void 0===n&&(n="uclick"),Array.from(document.cookie.matchAll(new RegExp("(?:^|; )(clickid|"+n+")=([^;]*)","g"))).map((function(n){return{name:n[1],value:n[2]}}))})(e)})),c=r((function(){return n(document.referrer,e)})),a=r((function(){return n(document.location.search,e)}));return(u=[e,"clickid"],i=[t,c,a],u.reduce((function(n,r){return n.concat(i.map((function(n){return[r,n]})))}),[])).map((function(n){return{name:n[0],value:n[1][n[0]]}})).find((function(n){return n.value}))||null}function u(n,r,e){var u=n.replace(new RegExp(r+"=[^=&]*","g"),r+"="+e);return-1!==u.indexOf(r)?u:(function(n,r,e){var u=n.trim(),i=r+"="+e;return-1===u.indexOf("?")?u+"?"+i:u.endsWith("?")?""+u+i:u+"&"+i})(n,r,e)}return function(n,r){void 0===r&&(r="uclick");var i=e(r);return null===i?n:n.includes("cnv_id")?i.name===r?u(n,i.name,i.value):i.value?u(n,"cnv_id",i.value):n:u(n,i.name,i.value)}})();
 
     var img = document.createElement('img');
@@ -1566,7 +1650,7 @@ window.getURLParameter = window.getURLParameter || function(name, url){
     img.src = wrapUrlWithClickId(trackerUrl);
     img.referrerPolicy = 'no-referrer-when-downgrade';
 </script>
-<script>
+<script type="text/javascript">
     var wrapUrlWithClickId=(function(){"use strict";function n(n,r){var e;void 0===r&&(r="uclick");var u=null===(e=n.match(/\?.+?$/))||void 0===e?void 0:e[0];return u?Array.from(u.matchAll(new RegExp("[?&](clickid|"+r+")=([^=&]*)","g"))).map((function(n){return{name:n[1],value:n[2]}})):[]}function r(n){var r=n();return 0===r.length?{}:r.reduce((function(n,r){var e;return Object.assign(n,((e={})[r.name]=""+r.value,e))}),{})}function e(e){void 0===e&&(e="uclick");var u,i,t=r((function(){return(function(n){return void 0===n&&(n="uclick"),Array.from(document.cookie.matchAll(new RegExp("(?:^|; )(clickid|"+n+")=([^;]*)","g"))).map((function(n){return{name:n[1],value:n[2]}}))})(e)})),c=r((function(){return n(document.referrer,e)})),a=r((function(){return n(document.location.search,e)}));return(u=[e,"clickid"],i=[t,c,a],u.reduce((function(n,r){return n.concat(i.map((function(n){return[r,n]})))}),[])).map((function(n){return{name:n[0],value:n[1][n[0]]}})).find((function(n){return n.value}))||null}function u(n,r,e){var u=n.replace(new RegExp(r+"=[^=&]*","g"),r+"="+e);return-1!==u.indexOf(r)?u:(function(n,r,e){var u=n.trim(),i=r+"="+e;return-1===u.indexOf("?")?u+"?"+i:u.endsWith("?")?""+u+i:u+"&"+i})(n,r,e)}return function(n,r){void 0===r&&(r="uclick");var i=e(r);return null===i?n:n.includes("cnv_id")?i.name===r?u(n,i.name,i.value):i.value?u(n,"cnv_id",i.value):n:u(n,i.name,i.value)}})();
 
     var scroll = 0;
@@ -1581,7 +1665,7 @@ window.getURLParameter = window.getURLParameter || function(name, url){
         }
     }
 </script>
-<script>
+<script type="text/javascript">
     var wrapUrlWithClickId=(function(){"use strict";function n(n,r){var e;void 0===r&&(r="uclick");var u=null===(e=n.match(/\?.+?$/))||void 0===e?void 0:e[0];return u?Array.from(u.matchAll(new RegExp("[?&](clickid|"+r+")=([^=&]*)","g"))).map((function(n){return{name:n[1],value:n[2]}})):[]}function r(n){var r=n();return 0===r.length?{}:r.reduce((function(n,r){var e;return Object.assign(n,((e={})[r.name]=""+r.value,e))}),{})}function e(e){void 0===e&&(e="uclick");var u,i,t=r((function(){return(function(n){return void 0===n&&(n="uclick"),Array.from(document.cookie.matchAll(new RegExp("(?:^|; )(clickid|"+n+")=([^;]*)","g"))).map((function(n){return{name:n[1],value:n[2]}}))})(e)})),c=r((function(){return n(document.referrer,e)})),a=r((function(){return n(document.location.search,e)}));return(u=[e,"clickid"],i=[t,c,a],u.reduce((function(n,r){return n.concat(i.map((function(n){return[r,n]})))}),[])).map((function(n){return{name:n[0],value:n[1][n[0]]}})).find((function(n){return n.value}))||null}function u(n,r,e){var u=n.replace(new RegExp(r+"=[^=&]*","g"),r+"="+e);return-1!==u.indexOf(r)?u:(function(n,r,e){var u=n.trim(),i=r+"="+e;return-1===u.indexOf("?")?u+"?"+i:u.endsWith("?")?""+u+i:u+"&"+i})(n,r,e)}return function(n,r){void 0===r&&(r="uclick");var i=e(r);return null===i?n:n.includes("cnv_id")?i.name===r?u(n,i.name,i.value):i.value?u(n,"cnv_id",i.value):n:u(n,i.name,i.value)}})();
 
     function pushToTrackerViaImage(){
@@ -1603,7 +1687,7 @@ window.getURLParameter = window.getURLParameter || function(name, url){
 
 
 <!-- PATCH: boot & fallbacks -->
-<script>
+<script type="text/javascript">
 // Safe setButtonHeight if missing
 window.setButtonHeight = window.setButtonHeight || function(){
   try {
@@ -1652,6 +1736,54 @@ window.addEventListener('error', function(e){
 window.addEventListener('unhandledrejection', function(e){
   console.error('[unhandledrejection]', e.reason);
 });
+</script>
+
+<script type="text/javascript">
+window.__clickSpin = function(e){
+  if (e) e.preventDefault();
+  if (typeof window.spin === 'function') {
+    try { window.spin(); } catch(err){ console.error('spin crashed:', err); }
+    return false;
+  }
+  console.warn('spin() ещё не готов — ожидаю до 5 сек и пробую снова');
+  let tries = 0;
+  const id = setInterval(function(){
+    if (typeof window.spin === 'function') {
+      clearInterval(id);
+      try { window.spin(); } catch(err){ console.error('spin crashed:', err); }
+    } else if (++tries > 50) { // ~5 сек
+      clearInterval(id);
+      console.error('spin так и не появился — проверь подключение скрипта с функциями');
+    }
+  }, 100);
+  return false;
+};
+</script>
+<script>
+(function boot() {
+  function start() {
+    try { if (typeof setButtonHeight === 'function') setButtonHeight(); } catch(e){}
+
+    var tries = 0;
+    var id = setInterval(function(){
+      var hasAuto = (typeof window.autospin1 === 'function');
+      var hasSpin = (typeof window.spin === 'function');
+
+      if (hasAuto) {
+        clearInterval(id);
+        try { window.autospin1(); } catch(e){ console.error('autospin1 crashed:', e); }
+      } else if (++tries > 100) { // ~10 сек
+        clearInterval(id);
+        console.warn('Не дождались autospin1 — запускаю напрямую spin()');
+        if (hasSpin) {
+          try { window.spin(); } catch(e){ console.error('spin crashed:', e); }
+        }
+      }
+    }, 100);
+  }
+  if (document.readyState === 'complete') start();
+  else window.addEventListener('load', start, { once:true });
+})();
 </script>
 
 </body></html>
